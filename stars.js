@@ -1,5 +1,5 @@
-// VERSION 5 (hover box, one star per day, scrolling sky). If your repo copy of stars.js does not start with this line, it is an OLD file.
-// ===== stars.js : pixel night sky (stars, moon, galaxy, meteor showers) =====
+// VERSION 6 (round moon, sparkle stars, no galaxy). If your repo copy of stars.js does not start with this line, it is an OLD file.
+// ===== stars.js : pixel night sky (stars, sparkles, moon, meteor showers) =====
 (function () {
 
   /* ---------- SETTINGS: change these numbers to adjust the sky ---------- */
@@ -9,12 +9,11 @@
   var BLUE_CHANCE      = 0.12;  // share of stars that are blue
   var RED_CHANCE       = 0.07;  // share of stars that are red
 
-  var SHOW_MOON        = true;
-  var MOON_PIXEL       = 5;     // size of one moon pixel (bigger = bigger moon)
+  var SPARKLE_COUNT    = 8;     // how many big sparkle stars (4-point stars with a soft glow)
+  var SPARKLE_SIZE     = [2, 4]; // length of a sparkle's points in pixels (min, max)
 
-  var SHOW_GALAXY      = true;
-  var GALAXY_SIZE      = 150;   // radius of the galaxy in pixels
-  var GALAXY_BRIGHTNESS = 0.7;  // 0 = invisible, 1 = full
+  var SHOW_MOON        = true;
+  var MOON_PIXEL       = 3;     // size of one moon pixel (bigger = bigger moon)
 
   var SHOW_METEORS     = true;
   var FIRST_SHOWER_IN  = 6;     // seconds until the first shower
@@ -26,7 +25,6 @@
   var PARALLAX         = true;  // true = sky moves when you scroll, false = sky stays still
   var STAR_PARALLAX    = [0.1, 0.5]; // how far stars move per scroll (small = far away, slow; big = close, faster)
   var MOON_PARALLAX    = 0.3;   // moon speed (1 = same speed as the page text)
-  var GALAXY_PARALLAX  = 0.2;   // galaxy speed
 
   /* ---------- colors (red, green, blue) ---------- */
   var WHITE = [255, 255, 255], BLUE = [120, 170, 255], RED = [255, 110, 110];
@@ -40,7 +38,7 @@
   var canvas = document.getElementById("stars");
   var ctx = canvas.getContext("2d");
   var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var stars = [], meteors = [], moonSprite, galaxySprite, nextShower, lastTime = 0, clock = 0;
+  var stars = [], meteors = [], moonSprite, sparkles = [], nextShower, lastTime = 0, clock = 0;
 
   function rand(a, b) { return a + Math.random() * (b - a); }
   function snap(v) { return Math.floor(v / PIXEL) * PIXEL; }
@@ -62,49 +60,59 @@
     }
   }
 
-  /* ---------- moon: pixel art drawn once onto a small hidden canvas ---------- */
+  /* ---------- sparkle stars: bigger 4-point stars with a soft glow ---------- */
+  function makeSparkles() {
+    sparkles = [];
+    for (var i = 0; i < SPARKLE_COUNT; i++) {
+      sparkles.push({
+        x: snap(rand(30, canvas.width - 30)),
+        y: snap(rand(0, canvas.height)),
+        arm: Math.round(rand(SPARKLE_SIZE[0], SPARKLE_SIZE[1])),            // length of the 4 points
+        glow: Math.random() < 0.7 ? [150, 200, 255] : [255, 190, 190],      // soft blue (mostly) or pink glow
+        depth: rand(STAR_PARALLAX[0], STAR_PARALLAX[1]),
+        phase: rand(0, Math.PI * 2),
+        speed: rand(0.35, 0.7) / TWINKLE_SLOW
+      });
+    }
+  }
+
+  function drawSparkle(x, y, arm, glow, a) {
+    var P = PIXEL;
+    ctx.fillStyle = rgba(glow, a * 0.35);                                    // soft glow around the center
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (d) { ctx.fillRect(x + d[0] * P, y + d[1] * P, P, P); });
+    for (var k = 1; k <= arm; k++) {                                         // the 4 points, fading toward the tips
+      ctx.fillStyle = rgba(k <= 2 ? WHITE : glow, a * (1 - (k - 1) / (arm + 1)));
+      ctx.fillRect(x + k * P, y, P, P); ctx.fillRect(x - k * P, y, P, P);
+      ctx.fillRect(x, y + k * P, P, P); ctx.fillRect(x, y - k * P, P, P);
+    }
+    ctx.fillStyle = rgba(WHITE, a);                                          // bright center
+    ctx.fillRect(x, y, P, P);
+  }
+
+  /* ---------- moon: round pixel art drawn once onto a small hidden canvas ---------- */
   function makeMoon() {
-    var R = 7, size = R * 2 + 1;
+    var R = 15, size = R * 2 + 1;                          // R = moon radius in moon pixels (bigger = rounder)
     var c = document.createElement("canvas");
     c.width = c.height = size * MOON_PIXEL;
     var g = c.getContext("2d");
-    var craters = [[-3, -2, 1], [2, -3, 1], [1, 2, 2], [-2, 3, 1], [4, 0, 1]]; // x, y, radius
+    var sc = R / 13;                                       // crater positions scale with the moon size
+    var craters = [[-5, -4, 3], [4, -7, 2], [3, 3, 4], [-7, 4, 2], [8, -1, 2], [-2, 9, 1], [-9, -1, 1]] // x, y, radius
+      .map(function (k) { return [k[0] * sc, k[1] * sc, k[2] * sc]; });
     for (var y = -R; y <= R; y++) {
       for (var x = -R; x <= R; x++) {
-        if (x * x + y * y > R * R + 1) continue;           // outside the circle
-        var color = [236, 233, 215];                        // light moon
-        var shadow = (x - 4) * (x - 4) + (y + 1) * (y + 1) > 80; // dark side (bottom-left)
-        if (shadow) color = [92, 94, 112];
+        if (x * x + y * y > R * R - R) continue;            // outside the circle (also trims single-pixel tips so it looks round)
+        var color = [236, 233, 215];                         // light moon (original colour)
+        var inShadow = (x - 3) * (x - 3) + (y + 2) * (y + 2) > (R + 1) * (R + 1); // thin dark edge, bottom-left
+        if (inShadow) color = [92, 94, 112];
         craters.forEach(function (k) {
-          if ((x - k[0]) * (x - k[0]) + (y - k[1]) * (y - k[1]) <= k[2] * k[2]) {
-            color = shadow ? [72, 74, 92] : [196, 193, 178];
-          }
+          var d = (x - k[0]) * (x - k[0]) + (y - k[1]) * (y - k[1]);
+          if (d <= k[2] * k[2]) color = inShadow ? [72, 74, 92] : (d <= (k[2] - 1) * (k[2] - 1) ? [196, 193, 178] : [214, 211, 194]);
         });
         g.fillStyle = "rgb(" + color.join(",") + ")";
         g.fillRect((x + R) * MOON_PIXEL, (y + R) * MOON_PIXEL, MOON_PIXEL, MOON_PIXEL);
       }
     }
     moonSprite = c;
-  }
-
-  /* ---------- galaxy: spiral of pixels drawn once onto a hidden canvas ---------- */
-  function makeGalaxy() {
-    var s = GALAXY_SIZE * 2;
-    var c = document.createElement("canvas");
-    c.width = c.height = s;
-    var g = c.getContext("2d");
-    var arms = 2, points = 1100;
-    for (var i = 0; i < points; i++) {
-      var dist = Math.pow(Math.random(), 1.3) * GALAXY_SIZE;                 // more dots near the middle
-      var angle = (i % arms) * Math.PI + dist / GALAXY_SIZE * 4.2 + rand(-0.3, 0.3) * (0.3 + dist / GALAXY_SIZE);
-      var x = Math.cos(angle) * dist, y = Math.sin(angle) * dist * 0.45;     // squash into a tilted disc
-      var tilt = -0.5, rx = x * Math.cos(tilt) - y * Math.sin(tilt), ry = x * Math.sin(tilt) + y * Math.cos(tilt);
-      var t = dist / GALAXY_SIZE;
-      var col = t < 0.2 ? [255, 236, 200] : t < 0.55 ? [190, 160, 255] : [110, 150, 255]; // warm core, blue-purple edges
-      g.fillStyle = rgba(col, (1 - t * 0.7) * 0.9);
-      g.fillRect(snap(rx + GALAXY_SIZE), snap(ry + GALAXY_SIZE), PIXEL, PIXEL);
-    }
-    galaxySprite = c;
   }
 
   /* ---------- meteors ---------- */
@@ -137,12 +145,10 @@
 
   /* ---------- draw loop ---------- */
   function placeScenery(scroll) {
-    // moon: top right.  galaxy: bottom left.  (change the 0.82 / 0.14 etc. to move them)
+    // moon: top right.  (change the 0.82 / 0.14 to move it)
     return {
       moonX: Math.round(canvas.width * 0.82 - moonSprite.width / 2),
-      moonY: Math.round(canvas.height * 0.14 - scroll * MOON_PARALLAX),
-      galX: Math.round(canvas.width * 0.16 - GALAXY_SIZE),
-      galY: Math.round(canvas.height * 0.78 - GALAXY_SIZE - scroll * GALAXY_PARALLAX)
+      moonY: Math.round(canvas.height * 0.14 - scroll * MOON_PARALLAX)
     };
   }
 
@@ -153,7 +159,6 @@
     var scroll = (still || !PARALLAX) ? 0 : window.scrollY;   // how far the page is scrolled
     var p = placeScenery(scroll);
 
-    if (SHOW_GALAXY) { ctx.globalAlpha = GALAXY_BRIGHTNESS; ctx.drawImage(galaxySprite, p.galX, p.galY); ctx.globalAlpha = 1; }
 
     stars.forEach(function (s) {
       s.phase += s.speed * dt;
@@ -162,6 +167,13 @@
       var sy = snap(((s.y - scroll * s.depth) % canvas.height + canvas.height) % canvas.height);
       ctx.fillStyle = rgba(s.color, Math.min(1, glow * (0.5 + s.depth)));   // far stars are dimmer
       ctx.fillRect(s.x, sy, PIXEL, PIXEL);
+    });
+
+    sparkles.forEach(function (s) {
+      s.phase += s.speed * dt;
+      var a = still ? 0.9 : 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(s.phase));   // slow, gentle pulse
+      var sy = snap(((s.y - scroll * s.depth) % canvas.height + canvas.height) % canvas.height);
+      drawSparkle(s.x, sy, s.arm, s.glow, a);
     });
 
     if (SHOW_MOON) { ctx.globalAlpha = 0.92; ctx.drawImage(moonSprite, p.moonX, p.moonY); ctx.globalAlpha = 1; }
@@ -177,11 +189,11 @@
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
     makeStars();
+    makeSparkles();
     if (still) draw(0);
   }
 
   makeMoon();
-  makeGalaxy();
   nextShower = FIRST_SHOWER_IN;
   setup();
   window.addEventListener("resize", setup);
