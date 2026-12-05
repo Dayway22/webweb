@@ -1,4 +1,4 @@
-
+// VERSION 3 (hover box). If your repo copy of stars.js does not start with this line, it is the OLD file.
 // ===== stars.js : pixel night sky (stars, moon, galaxy, meteor showers) =====
 (function () {
 
