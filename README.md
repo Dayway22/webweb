@@ -1,3 +1,6 @@
 work. work. work
 
-work on the scroll screen for home format its uneven ruining the moon background
+have a astronaut
+organize the colour plalte
+work on quantum mullerreed base models
+work on electrical personal home setup for board creations
