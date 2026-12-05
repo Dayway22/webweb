@@ -1,4 +1,4 @@
-// VERSION 6 (round moon, sparkle stars, no galaxy). If your repo copy of stars.js does not start with this line, it is an OLD file.
+// VERSION 7 (bubbly box that fits its text). If your repo copy of stars.js does not start with this line, it is an OLD file.
 // ===== stars.js : pixel night sky (stars, sparkles, moon, meteor showers) =====
 (function () {
 
@@ -210,7 +210,7 @@
   var LOGO_LABEL = "random star of the day";   // CHANGE: the permanent logo text (top left)
   var LOGO_FONT = "Orbitron";                  // CHANGE: logo font (any Google Font name, like "Press Start 2P")
   var LOGO_FONT_SIZE = "15px";                 // logo text size
-  var BOX_WIDTH_MULTIPLIER = 1.7;              // CHANGE: box width = this x the logo width (smaller number = smaller box)
+  var BOX_ROUNDNESS = "16px";                  // CHANGE: how bubbly the corners are (0px = square, 24px = very round)
   var BOX_TEXT_SIZE = "11px";                  // CHANGE: size of the words inside the box
   var BOX_OPACITY = 0.4;                       // CHANGE: box background, 0 = see-through, 1 = solid black
   var HEADER_SPACE = "46px";                   // CHANGE: space under the top bar so the box never covers your name
@@ -298,8 +298,8 @@
     "header{flex-wrap:wrap;gap:8px 20px;padding-bottom:" + HEADER_SPACE + "}" +
     ".star-wrap{position:relative;display:inline-block}" +
     ".star-wrap .arrow{font-size:.8em;margin-left:2px}" +
-    ".star-card{position:absolute;top:100%;left:0;z-index:5;margin-top:6px;padding:7px 10px;max-width:calc(100vw - 48px);" +
-      "border:1px solid var(--line);background:rgba(0,0,0," + BOX_OPACITY + ");font-size:" + BOX_TEXT_SIZE + ";line-height:1.4;display:none}" +
+    ".star-card{position:absolute;top:100%;left:0;z-index:5;margin-top:6px;padding:9px 15px;width:max-content;max-width:calc(100vw - 48px);" +
+      "border-radius:" + BOX_ROUNDNESS + ";border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);background:rgba(0,0,0," + BOX_OPACITY + ");font-size:" + BOX_TEXT_SIZE + ";line-height:1.4;display:none}" +
     ".star-card.open{display:block}" +
     ".star-card::before{content:'';position:absolute;left:0;right:0;top:-8px;height:8px}" + /* keeps hover alive between logo and box */
     ".star-card .name{font-weight:700;margin-bottom:2px}" +
@@ -344,7 +344,6 @@
   var hideTimer;
   function show() {
     clearTimeout(hideTimer);
-    card.style.width = Math.round(logo.offsetWidth * BOX_WIDTH_MULTIPLIER) + "px";
     card.classList.add("open");
     arrow.textContent = "\u25B4";               // up arrow while open
     logo.setAttribute("aria-expanded", "true");
