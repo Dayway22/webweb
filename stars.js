@@ -1,3 +1,4 @@
+
 // ===== stars.js : pixel night sky (stars, moon, galaxy, meteor showers) =====
 (function () {
 
@@ -168,4 +169,124 @@
   setup();
   window.addEventListener("resize", setup);
   if (!still) requestAnimationFrame(draw);
+})();
+
+
+// ===== RANDOM STAR OF THE DAY =====
+// Click the logo (top left) to pick a random real star near Earth.
+// Works on every page because this file is loaded on every page.
+(function () {
+
+  /* ---------- SETTINGS ---------- */
+  var LOGO_LABEL = "random star of the day";   // CHANGE: the permanent logo text (top left)
+  var LOGO_FONT = "Orbitron";                  // CHANGE: logo font (any Google Font name, like "Press Start 2P")
+  var LOGO_FONT_SIZE = "15px";                 // same size as the old "yn." logo
+  var CARD_TITLE_SYMBOL = "★";                        // CHANGE: little symbol before the star name
+
+  /* ---------- STAR LIST ----------
+     Real stars near Earth. To add one, copy a line and fill in:
+     name, type (spectral class), ra (hours), dec (degrees), dist (light-years).
+     Numbers are rounded, so treat them as approximate. */
+  var STARS = [
+    { name: "Proxima Centauri",     type: "M5.5",     ra: 14.495, dec: -62.68, dist: 4.25 },
+    { name: "Alpha Centauri A & B", type: "G2 + K1",  ra: 14.660, dec: -60.84, dist: 4.37 },
+    { name: "Barnard's Star",       type: "M4",       ra: 17.963, dec:   4.69, dist: 5.96 },
+    { name: "Wolf 359",             type: "M6",       ra: 10.941, dec:   7.01, dist: 7.86 },
+    { name: "Lalande 21185",        type: "M2",       ra: 11.056, dec:  35.97, dist: 8.31 },
+    { name: "Sirius",               type: "A1",       ra:  6.752, dec: -16.72, dist: 8.60 },
+    { name: "Luyten 726-8",         type: "M5.5 + M6",ra:  1.650, dec: -17.95, dist: 8.73 },
+    { name: "Ross 154",             type: "M3.5",     ra: 18.830, dec: -23.84, dist: 9.69 },
+    { name: "Ross 248",             type: "M5.5",     ra: 23.698, dec:  44.18, dist: 10.31 },
+    { name: "Epsilon Eridani",      type: "K2",       ra:  3.549, dec:  -9.46, dist: 10.47 },
+    { name: "Lacaille 9352",        type: "M0.5",     ra: 23.098, dec: -35.85, dist: 10.72 },
+    { name: "Ross 128",             type: "M4",       ra: 11.796, dec:   0.80, dist: 11.01 },
+    { name: "61 Cygni",             type: "K5 + K7",  ra: 21.115, dec:  38.75, dist: 11.40 },
+    { name: "Procyon",              type: "F5",       ra:  7.655, dec:   5.23, dist: 11.46 },
+    { name: "Struve 2398",          type: "M3 + M3.5",ra: 18.713, dec:  59.63, dist: 11.50 },
+    { name: "Groombridge 34",       type: "M1.5 + M3.5", ra: 0.306, dec: 44.02, dist: 11.62 },
+    { name: "Epsilon Indi",         type: "K5",       ra: 22.056, dec: -56.79, dist: 11.87 },
+    { name: "Tau Ceti",             type: "G8",       ra:  1.734, dec: -15.94, dist: 11.91 },
+    { name: "Gliese 1061",          type: "M5.5",     ra:  3.600, dec: -44.51, dist: 12.0 },
+    { name: "YZ Ceti",              type: "M4.5",     ra:  1.209, dec: -16.99, dist: 12.1 },
+    { name: "Luyten's Star",        type: "M3.5",     ra:  7.457, dec:   5.45, dist: 12.35 },
+    { name: "Teegarden's Star",     type: "M7",       ra:  2.884, dec:  16.88, dist: 12.5 },
+    { name: "Kapteyn's Star",       type: "M1.5",     ra:  5.195, dec: -45.02, dist: 12.83 },
+    { name: "Wolf 1061",            type: "M3",       ra: 16.505, dec: -12.66, dist: 14.0 },
+    { name: "Altair",               type: "A7",       ra: 19.846, dec:   8.87, dist: 16.7 },
+    { name: "Vega",                 type: "A0",       ra: 18.616, dec:  38.78, dist: 25.0 },
+    { name: "Fomalhaut",            type: "A3",       ra: 22.961, dec: -29.62, dist: 25.1 },
+    { name: "Pollux",               type: "K0",       ra:  7.755, dec:  28.03, dist: 33.8 },
+    { name: "Arcturus",             type: "K1.5",     ra: 14.261, dec:  19.18, dist: 36.7 },
+    { name: "TRAPPIST-1",           type: "M8",       ra: 23.108, dec:  -5.04, dist: 40.7 },
+    { name: "Capella",              type: "G8 + G0",  ra:  5.278, dec:  46.00, dist: 42.9 }
+  ];
+
+  var KM_PER_LY_TRILLIONS = 9.4607; // 1 light-year = 9.4607 trillion km
+
+  var logo = document.querySelector(".logo");
+  if (!logo) return;
+
+  /* ---------- look of the card (added here so you only edit this file) ---------- */
+  // load the logo font from Google Fonts (falls back to a normal font if it can't load)
+  var fontLink = document.createElement("link");
+  fontLink.rel = "stylesheet";
+  fontLink.href = "https://fonts.googleapis.com/css2?family=" + LOGO_FONT.replace(/ /g, "+") + ":wght@700&display=swap";
+  document.head.appendChild(fontLink);
+
+  var css = document.createElement("style");
+  css.textContent =
+    ".logo{cursor:pointer;font-family:'" + LOGO_FONT + "',sans-serif;font-size:" + LOGO_FONT_SIZE + "}" +
+    "header{flex-wrap:wrap;gap:8px 20px}" +
+    ".star-card{margin:8px 0 0;padding:16px 18px;border:1px solid var(--line);background:rgba(0,0,0,.85);font-size:14px}" +
+    ".star-card h3{margin:0 0 8px;font-size:1rem}" +
+    ".star-card table{border-collapse:collapse}" +
+    ".star-card td{padding:1px 18px 1px 0}" +
+    ".star-card td:first-child{color:var(--muted)}" +
+    ".star-card .hint{margin:10px 0 0;color:var(--muted);font-size:12px}" +
+    ".star-card button{float:right;font:inherit;background:none;border:0;color:var(--muted);cursor:pointer}" +
+    ".star-card button:hover{color:var(--fg)}";
+  document.head.appendChild(css);
+
+  var card = document.createElement("div");
+  card.className = "star-card";
+  card.setAttribute("aria-live", "polite");
+  card.hidden = true;
+  document.querySelector("header").insertAdjacentElement("afterend", card);
+
+  var lastIndex = -1;
+
+  function sign(n) { return (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(2); }
+
+  function pickStar() {
+    var i;
+    do { i = Math.floor(Math.random() * STARS.length); } while (i === lastIndex && STARS.length > 1);
+    lastIndex = i;
+    var s = STARS[i];
+    // convert RA / Dec / distance into x, y, z (light-years), Earth at (0, 0, 0)
+    var ra = s.ra * 15 * Math.PI / 180, dec = s.dec * Math.PI / 180;
+    var x = s.dist * Math.cos(dec) * Math.cos(ra);
+    var y = s.dist * Math.cos(dec) * Math.sin(ra);
+    var z = s.dist * Math.sin(dec);
+
+    card.innerHTML =
+      '<button type="button" aria-label="Close">✕</button>' +
+      "<h3>" + CARD_TITLE_SYMBOL + " " + s.name + "</h3>" +
+      "<table>" +
+      "<tr><td>x</td><td>" + sign(x) + " ly</td></tr>" +
+      "<tr><td>y</td><td>" + sign(y) + " ly</td></tr>" +
+      "<tr><td>z</td><td>" + sign(z) + " ly</td></tr>" +
+      "<tr><td>distance from Earth</td><td>" + s.dist.toFixed(2) + " ly (" + (s.dist * KM_PER_LY_TRILLIONS).toFixed(1) + " trillion km)</td></tr>" +
+      "<tr><td>star type</td><td>" + s.type + "</td></tr>" +
+      "</table>" +
+      '<p class="hint">Earth is at 0, 0, 0. Its light left about ' + Math.round(s.dist) + " years ago. Click the logo for another star.</p>";
+    card.hidden = false;
+    card.querySelector("button").onclick = function () { card.hidden = true; };
+  }
+
+  logo.textContent = LOGO_LABEL;             // permanent label, set as soon as the page loads
+
+  logo.addEventListener("click", function (e) {
+    e.preventDefault();                      // the logo no longer goes home (use the "home" link)
+    pickStar();
+  });
 })();
