@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- TAB TITLE (text on the browser tab) -->
+<title>Your Name</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas>
+<div class="wrap">
+
+  <header>
+    <!-- LOGO: your initials -->
+    <a class="logo" href="index.html">yn.</a>
+    <nav aria-label="Main">
+      <a href="index.html" aria-current="page">home</a>
+      <a href="projects.html">projects</a>
+      <!-- Add a photos page later, then remove the comment marks around this line:
+      <a href="gallery.html">photos</a> -->
+    </nav>
+  </header>
+
+  <main>
+    <!-- YOUR NAME (big title) -->
+    <h1>Your Name<span class="cursor">▍</span></h1>
+
+    <!-- INTRO PARAGRAPHS: change the words between the <p> and </p> tags -->
+    <p>Hey, I'm Your Name. I'm a [your program] student at [your school] from [your city].</p>
+    <p>I recently [what you did lately, like an internship or a project]. Before that, [something else you did].</p>
+    <p>Off the clock I'm into [hobby one] and [hobby two]. Fun fact: [something about you].</p>
+
+    <!-- BUTTON LINKS: change the words and the web addresses -->
+    <p class="links">
+      <a class="link" href="resume.pdf">résumé ↗</a>
+      <a class="link" href="mailto:you@example.com">say hello ↗</a>
+    </p>
+
+    <!-- EXPERIENCE: copy one <div class="job"> block for each job you add -->
+    <h2>experience</h2>
+    <div class="job">
+      <div class="when">2026 · present</div>
+      <div class="what">Job title · Company name</div>
+      <div class="muted">One line about what you did there.</div>
+    </div>
+    <div class="job">
+      <div class="when">Jun 2025 · Aug 2025</div>
+      <div class="what">Another job title · Another company</div>
+      <div class="muted">One line about what you did there.</div>
+    </div>
+
+    <!-- PROJECTS on the home page: link to projects.html -->
+    <h2>projects</h2>
+    <ul class="list">
+      <li><a class="project" href="projects.html"><span class="name">project one</span><br><span class="muted">One line about it.</span></a></li>
+      <li><a class="project" href="projects.html"><span class="name">project two</span><br><span class="muted">One line about it.</span></a></li>
+    </ul>
+    <p style="margin-top:16px"><a class="link" href="projects.html">see all projects →</a></p>
+
+    <!-- SKILLS: edit the lists after the dots -->
+    <h2>skills</h2>
+    <p><span class="muted">languages ·</span> Python, JavaScript, SQL</p>
+    <p><span class="muted">tools ·</span> Git, GitHub, VS Code</p>
+  </main>
+
+  <footer>
+    <p>Always happy to talk.</p>
+    <ul>
+      <!-- FOOTER LINKS: put your own GitHub / LinkedIn / email -->
+      <li><a href="https://github.com/your-handle">github ↗</a></li>
+      <li><a href="https://linkedin.com/in/your-handle">linkedin ↗</a></li>
+      <li><a href="mailto:you@example.com">email ↗</a></li>
+    </ul>
+    <!-- COPYRIGHT LINE -->
+    <p>© 2026 Your Name<br>Your City, Your Country</p>
+  </footer>
+</div>
+<script src="stars.js"></script>
+</body>
+</html>
