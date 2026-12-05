@@ -1,4 +1,4 @@
-// VERSION 4 (hover box, one star per day). If your repo copy of stars.js does not start with this line, it is an OLD file.
+// VERSION 5 (hover box, one star per day, scrolling sky). If your repo copy of stars.js does not start with this line, it is an OLD file.
 // ===== stars.js : pixel night sky (stars, moon, galaxy, meteor showers) =====
 (function () {
 
@@ -21,8 +21,21 @@
   var SHOWER_EVERY     = [25, 45]; // wait between showers (min, max seconds)
   var METEORS_PER_SHOWER = [4, 7]; // how many meteors in one shower
 
+  /* SCROLLING SKY: the background moves a little as you scroll, like looking out of a moving window */
+  var HIDE_SCROLLBAR   = true;  // true = remove the scroll bar on the right (scrolling still works) on every page
+  var PARALLAX         = true;  // true = sky moves when you scroll, false = sky stays still
+  var STAR_PARALLAX    = [0.1, 0.5]; // how far stars move per scroll (small = far away, slow; big = close, faster)
+  var MOON_PARALLAX    = 0.3;   // moon speed (1 = same speed as the page text)
+  var GALAXY_PARALLAX  = 0.2;   // galaxy speed
+
   /* ---------- colors (red, green, blue) ---------- */
   var WHITE = [255, 255, 255], BLUE = [120, 170, 255], RED = [255, 110, 110];
+
+  if (HIDE_SCROLLBAR) {         // same page width on every page, so nothing shifts left or right
+    var sb = document.createElement("style");
+    sb.textContent = "html{scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}";
+    document.head.appendChild(sb);
+  }
 
   var canvas = document.getElementById("stars");
   var ctx = canvas.getContext("2d");
@@ -42,6 +55,7 @@
         x: snap(rand(0, canvas.width)),
         y: snap(rand(0, canvas.height)),
         color: r < RED_CHANCE ? RED : r < RED_CHANCE + BLUE_CHANCE ? BLUE : WHITE,
+        depth: rand(STAR_PARALLAX[0], STAR_PARALLAX[1]),   // how much this star moves when you scroll
         phase: rand(0, Math.PI * 2),
         speed: rand(0.5, 1.1) / TWINKLE_SLOW   // radians per second (slow and calm)
       });
@@ -122,13 +136,13 @@
   }
 
   /* ---------- draw loop ---------- */
-  function placeScenery() {
+  function placeScenery(scroll) {
     // moon: top right.  galaxy: bottom left.  (change the 0.82 / 0.14 etc. to move them)
     return {
       moonX: Math.round(canvas.width * 0.82 - moonSprite.width / 2),
-      moonY: Math.round(canvas.height * 0.14),
+      moonY: Math.round(canvas.height * 0.14 - scroll * MOON_PARALLAX),
       galX: Math.round(canvas.width * 0.16 - GALAXY_SIZE),
-      galY: Math.round(canvas.height * 0.78 - GALAXY_SIZE)
+      galY: Math.round(canvas.height * 0.78 - GALAXY_SIZE - scroll * GALAXY_PARALLAX)
     };
   }
 
@@ -136,15 +150,18 @@
     var dt = Math.min((time - lastTime) / 1000 || 0, 0.1);
     lastTime = time; clock += dt;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    var p = placeScenery();
+    var scroll = (still || !PARALLAX) ? 0 : window.scrollY;   // how far the page is scrolled
+    var p = placeScenery(scroll);
 
     if (SHOW_GALAXY) { ctx.globalAlpha = GALAXY_BRIGHTNESS; ctx.drawImage(galaxySprite, p.galX, p.galY); ctx.globalAlpha = 1; }
 
     stars.forEach(function (s) {
       s.phase += s.speed * dt;
       var glow = still ? 0.7 : 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(s.phase)); // smooth fade between dim and bright
-      ctx.fillStyle = rgba(s.color, glow);
-      ctx.fillRect(s.x, s.y, PIXEL, PIXEL);
+      // stars wrap around the screen, so the sky never runs out however long the page is
+      var sy = snap(((s.y - scroll * s.depth) % canvas.height + canvas.height) % canvas.height);
+      ctx.fillStyle = rgba(s.color, Math.min(1, glow * (0.5 + s.depth)));   // far stars are dimmer
+      ctx.fillRect(s.x, sy, PIXEL, PIXEL);
     });
 
     if (SHOW_MOON) { ctx.globalAlpha = 0.92; ctx.drawImage(moonSprite, p.moonX, p.moonY); ctx.globalAlpha = 1; }
