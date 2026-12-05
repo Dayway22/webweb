@@ -1,4 +1,4 @@
-// VERSION 3 (hover box). If your repo copy of stars.js does not start with this line, it is the OLD file.
+// VERSION 4 (hover box, one star per day). If your repo copy of stars.js does not start with this line, it is an OLD file.
 // ===== stars.js : pixel night sky (stars, moon, galaxy, meteor showers) =====
 (function () {
 
@@ -173,17 +173,19 @@
 
 
 // ===== RANDOM STAR OF THE DAY =====
-// Hover the logo (top left) to see a random real star near Earth. Click it for a new one.
-// Works on every page because this file is loaded on every page.
+// Hover the logo (top left) to see today's star. It is the same star for every visitor all day,
+// and changes once a day (at midnight UTC). Refreshing or clicking does not change it.
 (function () {
 
   /* ---------- SETTINGS ---------- */
   var LOGO_LABEL = "random star of the day";   // CHANGE: the permanent logo text (top left)
   var LOGO_FONT = "Orbitron";                  // CHANGE: logo font (any Google Font name, like "Press Start 2P")
   var LOGO_FONT_SIZE = "15px";                 // logo text size
-  var BOX_WIDTH_MULTIPLIER = 2;                // CHANGE: box width = this x the logo width (try 1.5 for smaller)
-  var BOX_TEXT_SIZE = "12px";                  // CHANGE: size of the words inside the box
-  var CARD_TITLE_SYMBOL = "\u2605";             // CHANGE: little symbol before the star name
+  var BOX_WIDTH_MULTIPLIER = 1.7;              // CHANGE: box width = this x the logo width (smaller number = smaller box)
+  var BOX_TEXT_SIZE = "11px";                  // CHANGE: size of the words inside the box
+  var BOX_OPACITY = 0.4;                       // CHANGE: box background, 0 = see-through, 1 = solid black
+  var HEADER_SPACE = "46px";                   // CHANGE: space under the top bar so the box never covers your name
+  var CARD_TITLE_SYMBOL = "\u2605";            // CHANGE: little symbol before the star name
 
   /* ---------- STAR LIST ----------
      Real stars near Earth. To add one, copy a line and fill in:
@@ -228,6 +230,33 @@
   var logo = document.querySelector(".logo");
   if (!logo) return;
 
+  /* ---------- today's star: same for everyone, changes once a day ---------- */
+  function seeded(seed) {                    // tiny random generator: same seed = same "random" numbers for everyone
+    return function () {
+      seed = (seed + 0x6D2B79F5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function shuffled(cycle) {                 // all stars in a fixed random order for one cycle
+    var rnd = seeded(cycle * 9973 + 12345), a = STARS.map(function (_, i) { return i; });
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function todaysIndex() {
+    var n = STARS.length, day = Math.floor(Date.now() / 86400000);   // days since 1970 (UTC)
+    var cycle = Math.floor(day / n), pos = day % n, a = [], prevLast = -1;
+    for (var c = 0; c <= cycle; c++) {       // every star shows once before any repeats
+      a = shuffled(c);
+      if (a[0] === prevLast) { var t = a[0]; a[0] = a[1]; a[1] = t; } // never the same star two days in a row
+      prevLast = a[n - 1];
+    }
+    return a[pos];
+  }
+
   /* ---------- fonts and look (added here so you only edit this file) ---------- */
   var fontLink = document.createElement("link");
   fontLink.rel = "stylesheet";
@@ -237,15 +266,15 @@
   var css = document.createElement("style");
   css.textContent =
     ".logo{cursor:pointer;font-family:'" + LOGO_FONT + "',sans-serif;font-size:" + LOGO_FONT_SIZE + "}" +
-    "header{flex-wrap:wrap;gap:8px 20px}" +
+    "header{flex-wrap:wrap;gap:8px 20px;padding-bottom:" + HEADER_SPACE + "}" +
     ".star-wrap{position:relative;display:inline-block}" +
     ".star-wrap .arrow{font-size:.8em;margin-left:2px}" +
-    ".star-card{position:absolute;top:100%;left:0;z-index:5;margin-top:6px;padding:9px 12px;max-width:calc(100vw - 48px);" +
-      "border:1px solid var(--line);background:rgba(0,0,0,.94);font-size:" + BOX_TEXT_SIZE + ";line-height:1.5;display:none}" +
+    ".star-card{position:absolute;top:100%;left:0;z-index:5;margin-top:6px;padding:7px 10px;max-width:calc(100vw - 48px);" +
+      "border:1px solid var(--line);background:rgba(0,0,0," + BOX_OPACITY + ");font-size:" + BOX_TEXT_SIZE + ";line-height:1.4;display:none}" +
     ".star-card.open{display:block}" +
     ".star-card::before{content:'';position:absolute;left:0;right:0;top:-8px;height:8px}" + /* keeps hover alive between logo and box */
-    ".star-card .name{font-weight:700;margin-bottom:4px}" +
-    ".star-card .coords{display:flex;flex-wrap:wrap;gap:0 16px}" +
+    ".star-card .name{font-weight:700;margin-bottom:2px}" +
+    ".star-card .coords{display:flex;flex-wrap:wrap;gap:0 12px}" +
     ".star-card .muted{color:var(--muted)}";
   document.head.appendChild(css);
 
@@ -264,15 +293,11 @@
   logo.setAttribute("aria-expanded", "false");
   var arrow = logo.querySelector(".arrow");
 
-  var lastIndex = -1, hasStar = false, hideTimer;
-
   function sign(n) { return (n >= 0 ? "+" : "\u2212") + Math.abs(n).toFixed(2); }
 
-  function pickStar() {
-    var i;
-    do { i = Math.floor(Math.random() * STARS.length); } while (i === lastIndex && STARS.length > 1);
-    lastIndex = i; hasStar = true;
-    var s = STARS[i];
+  /* ---------- build the box once, for today's star ---------- */
+  (function buildCard() {
+    var s = STARS[todaysIndex()];
     // convert RA / Dec / distance into x, y, z (light-years), Earth at (0, 0, 0)
     var ra = s.ra * 15 * Math.PI / 180, dec = s.dec * Math.PI / 180;
     var x = s.dist * Math.cos(dec) * Math.cos(ra);
@@ -281,15 +306,15 @@
 
     card.innerHTML =
       '<div class="name">' + CARD_TITLE_SYMBOL + " " + s.name + "</div>" +
-      '<div class="coords"><span><span class="muted">x</span> ' + sign(x) + '</span><span><span class="muted">y</span> ' + sign(y) +
-        '</span><span><span class="muted">z</span> ' + sign(z) + ' <span class="muted">ly</span></span></div>' +
-      '<div><span class="muted">distance</span> ' + s.dist.toFixed(2) + " ly (" + (s.dist * KM_PER_LY_TRILLIONS).toFixed(1) + " trillion km)</div>" +
-      '<div><span class="muted">type</span> ' + s.type + "</div>";
-  }
+      '<div class="coords"><span><span class="muted">x:</span> ' + sign(x) + '</span><span><span class="muted">y:</span> ' + sign(y) +
+        '</span><span><span class="muted">z:</span> ' + sign(z) + ' <span class="muted">ly</span></span></div>' +
+      '<div><span class="muted">distance:</span> ' + s.dist.toFixed(2) + " ly (" + (s.dist * KM_PER_LY_TRILLIONS).toFixed(1) + " trillion km)</div>" +
+      '<div><span class="muted">type:</span> ' + s.type + "</div>";
+  })();
 
+  var hideTimer;
   function show() {
     clearTimeout(hideTimer);
-    if (!hasStar) pickStar();
     card.style.width = Math.round(logo.offsetWidth * BOX_WIDTH_MULTIPLIER) + "px";
     card.classList.add("open");
     arrow.textContent = "\u25B4";               // up arrow while open
@@ -305,8 +330,7 @@
   wrap.addEventListener("mouseleave", function () { hideTimer = setTimeout(hide, 150); });
   logo.addEventListener("click", function (e) {
     e.preventDefault();                       // the logo no longer goes home (use the "home" link)
-    pickStar();                               // new random star on every click
-    show();
+    show();                                   // tapping just shows the box (same star all day)
   });
   document.addEventListener("click", function (e) { if (!wrap.contains(e.target)) hide(); }); // tap elsewhere to close (phones)
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
