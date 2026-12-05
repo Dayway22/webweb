@@ -17,7 +17,7 @@
     <nav aria-label="Main">
       <a href="index.html">home</a>
       <a href="projects.html">projects</a>
-      <a href="astro.html" aria-current="page">astro photos</a>
+      <a href="astro.html" aria-current="page"> astro photos :) </a>
     </nav>
   </header>
 
@@ -52,6 +52,10 @@
     <p>© 2026 Your Name<br>Your City, Your Country</p>
   </footer>
 </div>
-<script src="stars.js?v=6"></script>
+<script>
+  var s = document.createElement("script");
+  s.src = "stars.js?t=" + Date.now();
+  document.body.appendChild(s);
+</script>
 </body>
 </html>
